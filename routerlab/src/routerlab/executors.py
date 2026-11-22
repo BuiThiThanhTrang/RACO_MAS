@@ -12,7 +12,11 @@ from .contracts import (
     TaskSpec,
 )
 from .model import ModelClient
-from .parsing import extract_code, parse_findings, parse_structured_findings
+from .parsing import (
+    parse_code_response,
+    parse_findings,
+    parse_structured_findings,
+)
 from .pool import executor_map
 from .prompts import load_prompt
 from .protocol_v6 import ContextBudgetExceeded, pack_executor_messages
@@ -98,7 +102,19 @@ class ExecutorPool:
             "logic_review": list(logic_review),
             "edge_cases": list(edge_cases),
         }
-        prompt = load_prompt(f"{executor_id}_v6" if use_v6 else executor_id)
+        prompt_name = f"{executor_id}_v6" if use_v6 else executor_id
+        if (
+            use_v6
+            and protocol_config.finding_schema == "extended_v2"
+            and executor_id in {"logic_reviewer", "edge_case_analyst"}
+        ):
+            suffix = (
+                "v6_extended_capped3"
+                if protocol_config.max_delivered_findings <= 3
+                else "v6_extended"
+            )
+            prompt_name = f"{executor_id}_{suffix}"
+        prompt = load_prompt(prompt_name)
         try:
             messages, request_metadata = _messages_and_audit(
                 self.client,
@@ -113,25 +129,29 @@ class ExecutorPool:
         no_code_to_repair = executor_id == "repair_agent" and code is None
         claims: tuple[str, ...] = ()
         records = ()
+        parsed_code: str | None = None
+        addressed_findings: tuple[str, ...] = ()
         if output_kind == "findings":
             if use_v6:
-                claims, records = parse_structured_findings(response.text)
+                claims, records = parse_structured_findings(
+                    response.text,
+                    max_findings=protocol_config.max_delivered_findings,
+                )
             else:
                 claims = parse_findings(response.text)
+        elif output_kind == "code" and not no_code_to_repair:
+            parsed_code, addressed_findings = parse_code_response(response.text)
         return ExecutorResult(
             executor_id=executor_id,
             raw_output=response.text,
             usage=response.usage,
             latency_ms=response.latency_ms,
-            code=(
-                extract_code(response.text)
-                if output_kind == "code" and not no_code_to_repair
-                else None
-            ),
+            code=parsed_code,
             findings=claims,
             no_op=no_code_to_repair,
             no_op_reason="no_code_to_repair" if no_code_to_repair else "",
             finding_records=records,
+            addressed_findings=addressed_findings,
             metadata=request_metadata,
         )
 
@@ -167,11 +187,13 @@ class SingleAgent:
         except ContextBudgetExceeded as exc:
             return _context_failure("single_agent", exc)
         response = self.client.generate(messages)
+        code, addressed_findings = parse_code_response(response.text)
         return ExecutorResult(
             executor_id="single_agent",
             raw_output=response.text,
             usage=response.usage,
             latency_ms=response.latency_ms,
-            code=extract_code(response.text),
+            code=code,
+            addressed_findings=addressed_findings,
             metadata=request_metadata,
         )

@@ -12,6 +12,12 @@ so deterministic and legacy policies can run under the same harness. Provider-si
 truncation is recorded when the adapter reports it; it must not be silently interpreted
 as equivalent context consumption across models with different context limits.
 
+Finding-schema version is part of the router input contract. Historical `core_v1` runs
+contain core finding records; corrected `extended_v2` runs may additionally contain
+severity, observation, expected/actual behavior, trigger condition, repair constraint
+and input class. Do not compare or merge router outcomes across these prompt/schema
+versions as though only the router changed. See the v6 finding-schema erratum.
+
 The action descriptions are canonical router-facing capability cards. Each card states
 the action's inputs, state effect, availability, and step cost. Reviewer and Analyst
 cards explicitly allow use before code and after either Base pass or Base fail; this
@@ -26,6 +32,23 @@ correctness. Routers remain
 free to choose any executor or `STOP` at every step. Review is optional and evaluated
 by expected value; no mandatory review subgraph, repeated-review rule, stopping rule,
 or action mask is added.
+
+## Generative LLM router baseline
+
+`workflow.router: model` là baseline LLM-as-router riêng với typed decision models.
+Nó nhận cùng canonical state và capability cards nhưng trả JSON
+`{"action": "ACTION_ID"}` qua Chat Completions. Config v6 hiện có cho baseline này là
+`configs/mbpp_e3_gpt6_sol_openrouter_modal_v6.yaml`, dùng
+`openai/gpt-6-sol` trên OpenRouter với JSON response mode. Sampling parameters không
+được gửi khi config đặt `temperature: null` và `top_p: null`; resolved model cùng cost
+do provider báo được lưu trong router step metadata/usage. `reasoning_effort` được gửi
+khi config khai báo. Raw response cũng được log dưới `router_raw_output` để audit parse,
+nhưng không được chuyển vào executor context.
+
+Config `mbpp_e3_gpt6_sol_hf_qwen25_coder_7b_v6.yaml` dùng cùng router trên expert
+Qwen2.5-Coder-7B qua Hugging Face và đặt `reasoning_effort: low`. Config hậu tố
+`low14` tăng executor budget lên 14 để ablation; nó không thuộc comparison 7-step
+chính. Typed JEV/Luna tương ứng có config cùng expert 7B để giữ backbone cố định.
 
 List registered pairs:
 

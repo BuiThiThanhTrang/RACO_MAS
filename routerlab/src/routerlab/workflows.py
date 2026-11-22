@@ -27,6 +27,7 @@ from .protocol_v6 import (
     ArtifactLedger,
     RoutingStateV6,
     base_feedback_artifact,
+    bound_artifact_for_context,
     build_executor_payload,
     finding_records,
     python_presentation_fingerprint,
@@ -204,6 +205,8 @@ class _Session:
                 metadata={
                     "code_changed": changed,
                     "finding_count": len(result.findings),
+                    "addressed_findings": list(result.addressed_findings),
+                    "addressed_finding_count": len(result.addressed_findings),
                     "no_op": result.no_op,
                     "no_op_reason": result.no_op_reason or None,
                     "base_status": self.base_feedback.status
@@ -428,6 +431,7 @@ class _Session:
             "output_candidate_version": after,
             "semantic_delta": semantic_delta,
             "failure_reason": failure_reason,
+            "addressed_findings": list(result.addressed_findings),
         }
         self.action_history.append(result.executor_id)
         self._event(
@@ -436,6 +440,7 @@ class _Session:
             status=status,
             semantic_delta=semantic_delta,
             artifact_ids=artifact_ids,
+            addressed_finding_count=len(result.addressed_findings),
         )
         self.steps.append(
             StepRecord(
@@ -456,6 +461,8 @@ class _Session:
                     "semantic_delta": semantic_delta,
                     "artifact_ids": artifact_ids,
                     "finding_count": len(result.findings),
+                    "addressed_findings": list(result.addressed_findings),
+                    "addressed_finding_count": len(result.addressed_findings),
                     "no_op": result.no_op,
                     "no_op_reason": failure_reason,
                     "base_status": self.base_feedback.status
@@ -537,6 +544,19 @@ class _Session:
         if self.code is not None:
             fingerprint, method = python_presentation_fingerprint(self.code.source)
         latest_failure = self.ledger.latest.get("generation_failure")
+        artifacts = {
+            kind: bound_artifact_for_context(artifact, self.protocol)
+            for kind, artifact in self.ledger.public_latest(self.code).items()
+        }
+
+        def delivered_claims(kind: str) -> tuple[str, ...]:
+            content = artifacts.get(kind, {}).get("content", [])
+            return tuple(
+                str(item.get("claim", "")).strip()
+                for item in content
+                if isinstance(item, dict) and str(item.get("claim", "")).strip()
+            )
+
         state = RoutingStateV6(
             task=self.task,
             current_code=self.code.source if self.code else None,
@@ -545,10 +565,10 @@ class _Session:
             presentation_fingerprint=fingerprint,
             presentation_method=method,
             base_feedback=self.base_feedback,
-            logic_review=self._fresh_claims("logic_review"),
-            edge_cases=self._fresh_claims("edge_case_analysis"),
+            logic_review=delivered_claims("logic_review"),
+            edge_cases=delivered_claims("edge_case_analysis"),
             action_history=tuple(self.action_history),
-            artifacts=self.ledger.public_latest(self.code),
+            artifacts=artifacts,
             role_progress=copy.deepcopy(self.role_progress),
             recent_events=tuple(
                 copy.deepcopy(self.events[-self.protocol.recent_event_limit :])
@@ -583,6 +603,18 @@ class _Session:
                 executable=executable,
                 non_execution_reason=non_execution_reason,
             )
+        decision_metadata = {
+            "valid": decision.valid,
+            "executable": executable,
+            "budget_violation": budget_violation,
+            "non_execution_reason": non_execution_reason,
+            "remaining_steps_before_action": self.budget.remaining_steps,
+            "counts_model_call": counts_model_call,
+            "protocol_version": self.protocol.version,
+            **dict(decision.metadata),
+        }
+        if decision.raw_output:
+            decision_metadata["router_raw_output"] = decision.raw_output
         self.steps.append(
             StepRecord(
                 step_index=len(self.steps),
@@ -592,16 +624,7 @@ class _Session:
                 model_usage=decision.usage,
                 latency_ms=decision.latency_ms,
                 router_decision=True,
-                metadata={
-                    "valid": decision.valid,
-                    "executable": executable,
-                    "budget_violation": budget_violation,
-                    "non_execution_reason": non_execution_reason,
-                    "remaining_steps_before_action": self.budget.remaining_steps,
-                    "counts_model_call": counts_model_call,
-                    "protocol_version": self.protocol.version,
-                    **dict(decision.metadata),
-                },
+                metadata=decision_metadata,
             )
         )
 

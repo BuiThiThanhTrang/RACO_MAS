@@ -14,6 +14,41 @@ def extract_code(text: str) -> str:
     return candidate
 
 
+def parse_code_response(text: str) -> tuple[str, tuple[str, ...]]:
+    """Parse optional code/acknowledgment JSON without requiring it.
+
+    Code-only responses remain the normal path.  The JSON envelope is accepted as
+    an observational signal for models that happen to provide it.
+    """
+
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(
+            r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE
+        )
+    try:
+        payload: Any = json.loads(cleaned)
+    except json.JSONDecodeError:
+        return extract_code(text), ()
+    if not isinstance(payload, dict) or not isinstance(payload.get("code"), str):
+        return extract_code(text), ()
+
+    raw_addressed = payload.get("addressed_findings", payload.get("addressed", ()))
+    if isinstance(raw_addressed, str):
+        raw_addressed = [raw_addressed]
+    addressed: list[str] = []
+    if isinstance(raw_addressed, list):
+        for item in raw_addressed:
+            if isinstance(item, dict):
+                value = item.get("finding_id", item.get("id", ""))
+            else:
+                value = item
+            finding_id = str(value).strip()
+            if finding_id and finding_id not in addressed:
+                addressed.append(finding_id)
+    return extract_code(payload["code"]), tuple(addressed)
+
+
 def parse_findings(text: str) -> tuple[str, ...]:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -31,6 +66,8 @@ def parse_findings(text: str) -> tuple[str, ...]:
 
 def parse_structured_findings(
     text: str,
+    *,
+    max_findings: int | None = None,
 ) -> tuple[tuple[str, ...], tuple[dict[str, Any], ...]]:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -38,10 +75,15 @@ def parse_structured_findings(
     try:
         payload: Any = json.loads(cleaned)
     except json.JSONDecodeError:
-        return parse_findings(text), ()
+        # Structured v6 findings fail closed. Falling back to line parsing here
+        # turns truncated JSON into dozens of bogus findings such as braces,
+        # field names, and incomplete string fragments.
+        return (), ()
     values = payload.get("findings", payload) if isinstance(payload, dict) else payload
     if not isinstance(values, list):
-        return parse_findings(text), ()
+        return (), ()
+    if max_findings is not None:
+        values = values[: max(0, max_findings)]
     claims: list[str] = []
     records: list[dict[str, Any]] = []
     for index, item in enumerate(values, start=1):
@@ -60,6 +102,19 @@ def parse_structured_findings(
                     "claim": claim,
                     "code_span": span,
                     "confidence": str(item.get("confidence") or "unknown"),
+                    **{
+                        key: item[key]
+                        for key in (
+                            "severity",
+                            "observation",
+                            "expected_behavior",
+                            "actual_behavior",
+                            "trigger_condition",
+                            "repair_constraint",
+                            "input_class",
+                        )
+                        if item.get(key) not in (None, "")
+                    },
                 }
             )
         else:

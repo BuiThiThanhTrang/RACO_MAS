@@ -101,6 +101,17 @@ executor hoặc `STOP`, nhưng public state dùng candidate identity, artifact h
 freshness, role progress, recent events và typed failure/no-progress outcomes. Executor
 nhận bounded context có request audit; Plus Tests vẫn chỉ chạy ở final evaluation.
 
+Bản cập nhật hiện tại version hóa finding contract thành `core_v1` và `extended_v2`.
+Các run đầu dùng core prompt dù parser đã hỗ trợ field mở rộng; mismatch này được ghi
+thành erratum `PROTOCOL_V6_FINDING_SCHEMA_ERRATUM_VI.md`. Config extended mới đồng bộ
+prompt/schema, bound projection theo `max_delivered_findings`/`max_finding_chars`, còn
+full artifact vẫn nằm trong ledger. Code-producing role có thể khai báo
+`addressed_findings`, nhưng acknowledgment chỉ là self-report để audit. Raw output,
+requested checkpoint và resolved model của generative router được lưu ở router-step
+metadata nhưng không chuyển cho executor. Base diagnostic hiện vẫn là aggregate
+status/count, failure kind/signature và bounded summary; evaluator chưa trích exception
+class hoặc generated-code line.
+
 V6 hiện chỉ hỗ trợ end-to-end routing. Controlled recovery và frozen candidate bank
 được hoãn. Chi tiết normative nằm trong
 `MBPP_STATE_PROTOCOL_V6_VI.md` và `MBPP_HARNESS_INFORMATION_FLOW_V6_VI.md`.
@@ -254,7 +265,8 @@ Trong episode:
 - output code có thay đổi từ Coder hoặc Repair sẽ kích hoạt Base-only evaluation;
 - code không đổi, reviewer findings, analyst findings và `STOP` không kích hoạt một lần
   chạy Base online;
-- chỉ status và số lượng test đã được làm sạch trở thành public feedback.
+- v5 chỉ public status/count/summary; v6 còn tạo derived failure kind/signature và
+  bounded summary, nhưng vẫn không public test case hay traceback.
 
 Sau khi episode kết thúc:
 
@@ -285,7 +297,7 @@ Mọi router nhận các public field sau:
 | `budget` | Step, Base execution, wall time còn lại và action cost |
 | `action_space` | Toàn bộ năm action theo thứ tự cố định |
 
-`base_feedback` chỉ chứa:
+Compatibility field `base_feedback` chỉ chứa:
 
 ```json
 {
@@ -300,6 +312,9 @@ Mọi router nhận các public field sau:
 ```
 
 Nó không chứa assertion ẩn, input, expected output, actual output hoặc Plus result.
+V6 cung cấp thêm `base_execution` artifact theo schema trong
+`MBPP_STATE_PROTOCOL_V6_VI.md`; artifact này không làm compatibility field chứa thêm
+private checker data.
 
 Budget object có dạng:
 
@@ -669,6 +684,29 @@ final Plus ở v5, và cohort B gồm 254 task còn lại. Hai manifest rời nh
 test split độc lập. Danh sách run, lệnh chạy, quy tắc ghép kết quả và `--resume` nằm tại
 `docs/PROTOCOL_V6_RUNS_VI.md`.
 
+### 14.8 LLM-as-router baseline
+
+GPT-6 Sol được cấu hình như generative router qua OpenRouter Chat Completions, không
+phải typed Decisions API. Model nhận cùng v6 router state/capability cards và chỉ trả
+JSON action. Config bỏ `temperature`/`top_p` không được model registry liệt kê, bật JSON
+response mode, ghi resolved model/cost và chạy trên đúng hai cohort 124/254. Lệnh đầy
+đủ nằm trong `docs/PROTOCOL_V6_RUNS_VI.md`.
+
+### 14.9 Qwen2.5-Coder-7B qua Hugging Face
+
+Nhóm config `*_hf_qwen25_coder_7b_v6.yaml` dùng chung expert
+`Qwen/Qwen2.5-Coder-7B-Instruct:featherless`, endpoint
+`https://router.huggingface.co/v1`, `HF_TOKEN`, greedy decoding và context 32.768.
+Nhóm này gồm E1, E2 hai vòng, E2 bốn vòng, JEV, Luna và GPT-6 Sol. Nó là experiment
+family riêng với Modal Qwen-3B; mọi bảng so sánh phải giữ cố định expert family,
+manifest và step budget. E2 bốn vòng/13 step và GPT-6 Sol 14 step chỉ là budget
+ablation, không được đặt ngang hàng với protocol 7-step mà không gắn nhãn.
+
+CLI `base-failure-manifest` có thể chọn theo thứ tự các task mà initial Base evaluation
+của một run nguồn bị fail. Cohort được tạo theo cách này là hậu nghiệm và phụ thuộc
+method sinh candidate ban đầu; nó không phải frozen-candidate controlled recovery.
+Lệnh và các pilot hiện có nằm trong `docs/PROTOCOL_V6_RUNS_VI.md`.
+
 ## 15. Kiểm tra trong quá trình phát triển
 
 ```powershell
@@ -687,12 +725,22 @@ Các regression test quan trọng xác minh rằng:
 - `STOP` vẫn miễn phí khi không còn step;
 - latest code được nộp kể cả khi Base score bị giảm;
 - typed adapter giữ đúng thứ tự capability card chuẩn hóa.
+- bounded finding projection không sửa full artifact và dùng cùng cap cho router/executor;
+- plain code vẫn tương thích khi không có optional `addressed_findings`;
+- router raw output, resolved model và optional request fields được log đúng contract;
+- base-failure manifest giữ nguyên thứ tự run nguồn và từ chối limit vượt số failure.
 
 ## 16. Các giới hạn cần lưu ý khi diễn giải kết quả
 
 - Base feedback không cung cấp failing assertion hoặc giá trị test. V5 chủ yếu báo cáo
-  số lượng; v6 thêm failure class/signature và diagnostic tổng quát đã làm sạch. Vì
-  evaluator hiện không xuất traceback chi tiết, expert vẫn có thể lặp lại code cũ.
+  số lượng; v6 thêm derived failure kind/signature và summary tổng quát đã làm sạch.
+  `exception_class`/`generated_code_line` hiện vẫn `null`, nên expert vẫn có thể lặp lại
+  code cũ và không nên mô tả current implementation như traceback-level feedback.
+- Với `core_v1`, extended reviewer fields không được prompt yêu cầu. Với `extended_v2`,
+  prompt yêu cầu các key nhưng parser vẫn tolerant; normalized artifact không tự chứng
+  minh raw-schema compliance. `addressed_findings` vẫn là optional self-report. Việc
+  field xuất hiện không chứng minh finding đúng hoặc đã được sửa; cần đối chiếu
+  semantic/Base delta khi phân tích utilization.
 - Pilot 30 task phù hợp để debug protocol nhưng chưa đủ cho ranking claim mạnh. Cần báo
   cáo confidence interval và dùng manifest lớn hơn hoặc nhiều seed khi phù hợp.
 - Decision checkpoint có thể nhạy với wording và thứ tự option. Cần giữ capability card

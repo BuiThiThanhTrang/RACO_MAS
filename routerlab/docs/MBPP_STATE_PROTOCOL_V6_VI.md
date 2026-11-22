@@ -189,20 +189,25 @@ Feedback v6 vẫn không công bố test input hay expected/actual output. Publi
   "passed_tests": 1,
   "total_tests": 3,
   "failure_count": 2,
-  "failure_kind": "assertion | exception | timeout | contract | unknown",
-  "failure_signature": "<stable hash of sanitized failure class/location>",
+  "failure_kind": "none | assertion | exception | timeout | unknown",
+  "failure_signature": "<stable hash of status/kind/passed/total>",
   "diagnostic": {
-    "exception_class": "TypeError",
-    "generated_code_line": 7,
-    "message": "<sanitized, bounded message>"
+    "exception_class": null,
+    "generated_code_line": null,
+    "message": "Base Tests: fail; 1/3 passed",
+    "redacted": true
   }
 }
 ```
 
-`diagnostic` không chứa argument values, assertion source, expected/actual values hoặc
-Plus evidence. Raw checker output được lưu private để audit. Cần chạy ablation
-`counts_only_v1` và `sanitized_diagnostic_v2` để tách đóng góp của richer feedback khỏi
-đóng góp của router.
+Trong implementation hiện tại, `failure_kind` được suy ra từ status tổng hợp của
+EvalPlus; signature hash status, kind và passed/total count. Evaluator chưa trích
+traceback nên `exception_class` và `generated_code_line` vẫn là `null`, còn `message`
+là summary tối đa 500 ký tự. Vì vậy `sanitized_diagnostic_v2` chi tiết hơn counts-only
+về loại/signature lỗi, nhưng chưa phải per-test diagnostic. Nó không chứa argument,
+assertion source, expected/actual value hoặc Plus evidence. Cần chạy ablation
+`counts_only_v1` và `sanitized_diagnostic_v2` nếu muốn quy kết cải thiện cho richer
+Base feedback.
 
 ## 9. Executor context và automatic handoff
 
@@ -228,6 +233,12 @@ Handoff được đóng gói deterministic, không dùng LLM tóm tắt. Thứ t
 5. recent progress events;
 6. stale-evidence metadata, không tự chuyển nội dung stale.
 
+Logic/edge artifacts được giữ đầy đủ trong ledger nhưng projection giao cho router và
+executor được bound theo config. Mặc định mới là tối đa 6 finding cho mỗi artifact và
+400 ký tự cho mỗi text field; claim trùng sau normalize whitespace/lowercase chỉ được
+giao một lần. `delivery_summary` ghi tổng số, số đã giao, cờ truncated và hai cap để
+phân biệt evidence tồn tại với evidence thật sự đến model.
+
 Với context window 8.192 và output cap 1.024, input cap mặc định:
 
 ```text
@@ -235,6 +246,10 @@ input_cap = context_limit - max_output_tokens - framing_reserve
           = 8192 - 1024 - 256
           = 6912 token
 ```
+
+Các config Hugging Face Qwen2.5-Coder-7B dùng context 32.768 nên input cap tương ứng là
+31.488 token với cùng output/reserve. Cap finding vẫn được áp dụng trước token packer;
+không tăng số finding chỉ vì model có context lớn hơn.
 
 Tokenizer phải khớp checkpoint. Nếu quá cap, giảm prose/evidence preview dài nhất,
 sau đó source preview; không loại critical fields. Vẫn quá cap thì trả
@@ -249,7 +264,7 @@ sau đó source preview; không loại critical fields. Vẫn quá cap thì tr�
 | Edge-case Analyst | Structured edge cases | Không |
 | Repair Agent | Complete Python candidate | Candidate phải tồn tại |
 
-Finding nên có schema tối thiểu:
+Finding có schema lõi và các field chẩn đoán tùy chọn:
 
 ```json
 {
@@ -257,12 +272,40 @@ Finding nên có schema tối thiểu:
   "category": "contract | logic | complexity | edge_case",
   "claim": "<bounded text>",
   "code_span": {"start_line": 4, "end_line": 8},
-  "confidence": "low | medium | high"
+  "confidence": "low | medium | high",
+  "severity": "<optional>",
+  "observation": "<optional>",
+  "expected_behavior": "<optional>",
+  "actual_behavior": "<optional>",
+  "trigger_condition": "<optional>",
+  "repair_constraint": "<optional>",
+  "input_class": "<optional>"
 }
 ```
 
-Finding vẫn là `agent_assessment`, không phải checker truth. Parser không tự điền field
-thiếu hoặc cứu output xung đột thành artifact hợp lệ.
+Parser giữ các field mở rộng nếu model trả về, tự cấp `finding-<index>` khi thiếu ID,
+và dùng `unknown` cho category/confidence thiếu. `protocol.finding_schema` chọn contract:
+
+- field bị omit/`null` (hoặc đặt rõ `core_v1`) dùng prompt lõi cũ để tái lập các run
+  trước;
+- `extended_v2` yêu cầu mọi key mở rộng, cho phép `null` khi public state không đủ bằng
+  chứng, và giới hạn output ở tối đa 6 finding không trùng.
+
+Các config rerun hậu tố `_v6_extended.yaml` pin `extended_v2` và
+`prompt_version: v6-extended-findings-v2`. Finding vẫn là `agent_assessment`, không
+phải checker truth. Parser vẫn backward-compatible; field coverage phải được đo từ
+artifact thay vì giả định prompt luôn được tuân thủ.
+
+Coder, Repair Agent và Single Agent vẫn có thể trả plain code. Ngoài ra parser chấp
+nhận envelope tùy chọn:
+
+```json
+{"code":"<complete Python source>","addressed_findings":["finding-1"]}
+```
+
+`addressed_findings` được log trong role progress, trajectory và step metadata để đo
+handoff utilization. Đây là self-report: harness không bắt buộc, không xác minh nội
+dung đã thật sự được sửa và không dùng acknowledgment để thay đổi routing hay score.
 
 ## 11. Role progress và semantic delta
 
@@ -340,3 +383,6 @@ method vẫn tự tạo candidate và evidence ban đầu.
 - router vẫn thấy full action set tại zero budget;
 - submitted source là current candidate, không phải best historical candidate;
 - context packer deterministic và không làm mất critical fields.
+- full finding artifact không bị sửa khi projection giao model bị deduplicate/truncate;
+- optional `addressed_findings` được log nhưng plain-code response vẫn hợp lệ;
+- raw router output được lưu để audit nhưng không đi vào executor context.

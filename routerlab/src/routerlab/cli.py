@@ -45,6 +45,20 @@ def _read_jsonl(path: Path) -> list[dict]:
     ]
 
 
+def _without_null_fields(value):
+    """Treat newly added optional fields as backward-compatible for resume."""
+
+    if isinstance(value, dict):
+        return {
+            key: _without_null_fields(item)
+            for key, item in value.items()
+            if item is not None
+        }
+    if isinstance(value, list):
+        return [_without_null_fields(item) for item in value]
+    return value
+
+
 def _load_existing_results(run_dir: Path) -> list[EpisodeResult]:
     public_rows = _read_jsonl(run_dir / "public_trace.jsonl")
     private_rows = _read_jsonl(run_dir / "private_eval.jsonl")
@@ -127,7 +141,7 @@ def _prepare_run_directory(run_dir: Path, config, selection, *, resume: bool) ->
     existing_manifest = json.loads(
         (run_dir / "manifest.json").read_text(encoding="utf-8")
     )
-    if existing_config != resolved_config:
+    if _without_null_fields(existing_config) != _without_null_fields(resolved_config):
         raise ValueError("Cannot resume: current config does not match config.json")
     if existing_manifest != expected_manifest:
         raise ValueError("Cannot resume: current manifest does not match manifest.json")
@@ -228,6 +242,42 @@ def manifest_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def base_failure_manifest_command(args: argparse.Namespace) -> int:
+    """Create a task manifest from initial Base-Test failures in one run."""
+
+    run_dir = Path(args.run_dir)
+    source_manifest_path = run_dir / "manifest.json"
+    private_eval_path = run_dir / "private_eval.jsonl"
+    if not source_manifest_path.exists() or not private_eval_path.exists():
+        raise ValueError(
+            "Run directory must contain manifest.json and private_eval.jsonl"
+        )
+
+    source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+    rows = _read_jsonl(private_eval_path)
+    failed_ids = [
+        str(row["task_id"])
+        for row in rows
+        if row.get("initial_evaluation", {}).get("base_passed") is False
+    ]
+    if args.limit is not None:
+        if len(failed_ids) < args.limit:
+            raise ValueError(
+                f"Run contains only {len(failed_ids)} initial Base failures; "
+                f"cannot create a {args.limit}-task cohort"
+            )
+        failed_ids = failed_ids[: args.limit]
+
+    output = {
+        "dataset": source_manifest.get("dataset", "mbpp+"),
+        "dataset_hash": source_manifest["dataset_hash"],
+        "task_ids": failed_ids,
+    }
+    _write_json(Path(args.output), output)
+    print(f"Base-failure manifest written: {args.output} ({len(failed_ids)} tasks)")
+    return 0
+
+
 def check_models_command(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     print(
@@ -287,6 +337,14 @@ def build_parser() -> argparse.ArgumentParser:
     manifest.add_argument("--output", required=True)
     manifest.add_argument("--limit", type=int)
     manifest.set_defaults(handler=manifest_command)
+    failure_manifest = subparsers.add_parser(
+        "base-failure-manifest",
+        help="create a manifest from initial Base-Test failures in a completed run",
+    )
+    failure_manifest.add_argument("--run-dir", required=True)
+    failure_manifest.add_argument("--output", required=True)
+    failure_manifest.add_argument("--limit", type=int)
+    failure_manifest.set_defaults(handler=base_failure_manifest_command)
     check_models = subparsers.add_parser(
         "check-models", help="load configured local models without running tasks"
     )

@@ -25,7 +25,12 @@ from routerlab.evaluator import CodeEvaluator
 from routerlab.executors import ExecutorPool, SingleAgent
 from routerlab.metrics import aggregate_metrics
 from routerlab.model import ReplayModelClient
-from routerlab.protocol_v6 import ArtifactLedger, python_presentation_fingerprint
+from routerlab.parsing import parse_code_response, parse_structured_findings
+from routerlab.protocol_v6 import (
+    ArtifactLedger,
+    build_executor_payload,
+    python_presentation_fingerprint,
+)
 from routerlab.runlog import RunLogger
 from routerlab.workflows import WorkflowRunner
 
@@ -68,6 +73,16 @@ class QueueRouter:
         return RouterDecision(next(self.actions))
 
 
+class RawQueueRouter(QueueRouter):
+    def select(self, state):
+        self.states.append(state)
+        action = next(self.actions)
+        return RouterDecision(
+            action,
+            raw_output=json.dumps({"action": action, "diagnostic": "raw"}),
+        )
+
+
 def v6_config(method="e3", *, max_steps=5) -> RunConfig:
     model = ModelConfig(backend="replay", checkpoint="fake")
     return RunConfig(
@@ -96,6 +111,72 @@ class ProtocolV6Tests(unittest.TestCase):
         legacy = load_config(root / "configs" / "mbpp_e1.yaml")
         self.assertEqual(loaded.protocol.version, "v6")
         self.assertEqual(legacy.protocol.version, "v5")
+        self.assertIsNone(loaded.protocol.finding_schema)
+
+    def test_extended_finding_config_selects_matching_prompt_schema(self):
+        root = Path(__file__).parents[1]
+        loaded = load_config(
+            root
+            / "configs"
+            / "mbpp_e2_hf_qwen25_coder_7b_v6_extended.yaml"
+        )
+        self.assertEqual(loaded.protocol.finding_schema, "extended_v2")
+        captured = []
+
+        def respond(messages):
+            captured.extend(messages)
+            return json.dumps(
+                {
+                    "findings": [
+                        {
+                            "finding_id": "logic-1",
+                            "category": "logic",
+                            "claim": "wrong branch",
+                            "severity": "blocking",
+                            "observation": "returns zero",
+                            "expected_behavior": "return one",
+                            "actual_behavior": "returns zero",
+                            "trigger_condition": "positive input",
+                            "repair_constraint": "preserve zero handling",
+                            "input_class": "positive integer",
+                            "code_span": {"start_line": 1, "end_line": 1},
+                            "confidence": "high",
+                        }
+                    ]
+                }
+            )
+
+        result = ExecutorPool(ReplayModelClient(respond)).run(
+            "logic_reviewer",
+            self.task,
+            CodeArtifact("def f():\n    return 0", 1),
+            protocol_context={"protocol_version": "v6", "task": {}},
+            protocol_config=loaded.protocol,
+        )
+        system_prompt = captured[0]["content"]
+        for field_name in (
+            "severity",
+            "observation",
+            "expected_behavior",
+            "actual_behavior",
+            "trigger_condition",
+            "repair_constraint",
+            "input_class",
+        ):
+            self.assertIn(field_name, system_prompt)
+            self.assertIn(field_name, result.finding_records[0])
+        self.assertIn("at most 6", system_prompt)
+
+    def test_gpt6_sol_router_config_uses_openrouter_json_mode(self):
+        root = Path(__file__).parents[1]
+        loaded = load_config(
+            root / "configs" / "mbpp_e3_gpt6_sol_openrouter_modal_v6.yaml"
+        )
+        self.assertEqual(loaded.workflow.router, "model")
+        self.assertEqual(loaded.router_model.checkpoint, "openai/gpt-6-sol")
+        self.assertIsNone(loaded.router_model.temperature)
+        self.assertIsNone(loaded.router_model.top_p)
+        self.assertEqual(loaded.router_model.response_format, "json_object")
 
     def test_presentation_fingerprint_ignores_formatting_and_comments(self):
         left = "def f():\n    # note\n    return 1\n"
@@ -104,6 +185,152 @@ class ProtocolV6Tests(unittest.TestCase):
             python_presentation_fingerprint(left)[0],
             python_presentation_fingerprint(right)[0],
         )
+
+    def test_extended_findings_remain_optional_and_backward_compatible(self):
+        claims, records = parse_structured_findings(
+            json.dumps(
+                {
+                    "findings": [
+                        {
+                            "claim": "wrong result",
+                            "category": "logic",
+                            "confidence": "high",
+                            "expected_behavior": "return the count",
+                            "actual_behavior": "always returns zero",
+                            "severity": "blocking",
+                        },
+                        {"claim": "legacy finding"},
+                    ]
+                }
+            )
+        )
+        self.assertEqual(claims, ("wrong result", "legacy finding"))
+        self.assertEqual(records[0]["expected_behavior"], "return the count")
+        self.assertEqual(records[0]["severity"], "blocking")
+        self.assertEqual(records[1]["confidence"], "unknown")
+
+    def test_truncated_structured_findings_fail_closed(self):
+        claims, records = parse_structured_findings(
+            '{"findings":[{"finding_id":"edge-1","claim":"truncated'
+        )
+        self.assertEqual(claims, ())
+        self.assertEqual(records, ())
+
+    def test_structured_findings_are_capped_before_artifact_creation(self):
+        payload = {
+            "findings": [
+                {"finding_id": f"logic-{index}", "claim": f"finding {index}"}
+                for index in range(1, 6)
+            ]
+        }
+        claims, records = parse_structured_findings(
+            json.dumps(payload), max_findings=3
+        )
+        self.assertEqual(claims, ("finding 1", "finding 2", "finding 3"))
+        self.assertEqual(len(records), 3)
+
+    def test_capped_extended_sol_config_uses_three_findings_and_2048_tokens(self):
+        root = Path(__file__).parents[1]
+        loaded = load_config(
+            root
+            / "configs"
+            / "mbpp_e3_gpt6_sol_hf_qwen25_coder_7b_v6_extended_cap3_2048.yaml"
+        )
+        self.assertEqual(loaded.expert_model.max_output_tokens, 2048)
+        self.assertEqual(loaded.protocol.max_delivered_findings, 3)
+        captured = []
+
+        def respond(messages):
+            captured.extend(messages)
+            return json.dumps({"findings": [{"claim": "highest priority issue"}]})
+
+        ExecutorPool(ReplayModelClient(respond)).run(
+            "logic_reviewer",
+            self.task,
+            CodeArtifact("def f():\n    return 0", 1),
+            protocol_context={"protocol_version": "v6", "task": {}},
+            protocol_config=loaded.protocol,
+        )
+        self.assertIn("at most 3", captured[0]["content"])
+
+    def test_executor_delivery_bounds_findings_but_keeps_full_artifact(self):
+        ledger = ArtifactLedger()
+        code = CodeArtifact("def f(): return 0", 1)
+        findings = [
+            {
+                "finding_id": f"f-{index}",
+                "category": "edge_case",
+                "claim": ("boundary behavior " + str(index) + " ") * 40,
+                "confidence": "medium",
+            }
+            for index in range(8)
+        ]
+        ledger.add(
+            "edge_case_analysis",
+            findings,
+            producer_action="edge_case_analyst",
+            producer_step=1,
+            code=code,
+            event_index=0,
+        )
+        config = ProtocolConfig(
+            version="v6",
+            max_delivered_findings=3,
+            max_finding_chars=80,
+        )
+        payload = build_executor_payload(
+            task=self.task,
+            code=code,
+            ledger=ledger,
+            role_progress={},
+            recent_events=[],
+            config=config,
+        )
+        evidence = payload["current_state"]["evidence"]["edge_case_analysis"]
+        self.assertEqual(len(ledger.latest["edge_case_analysis"].content), 8)
+        self.assertEqual(len(evidence["content"]), 3)
+        self.assertLessEqual(len(evidence["content"][0]["claim"]), 80)
+        self.assertEqual(evidence["delivery_summary"]["total_findings"], 8)
+        self.assertTrue(evidence["delivery_summary"]["truncated"])
+
+    def test_optional_code_acknowledgment_falls_back_to_plain_code(self):
+        code, addressed = parse_code_response(
+            json.dumps(
+                {
+                    "code": "def f():\n    return 1",
+                    "addressed_findings": ["logic-1", {"finding_id": "edge-2"}],
+                }
+            )
+        )
+        self.assertIn("return 1", code)
+        self.assertEqual(addressed, ("logic-1", "edge-2"))
+        plain_code, plain_addressed = parse_code_response("def f():\n    return 1")
+        self.assertEqual(plain_code, "def f():\n    return 1")
+        self.assertEqual(plain_addressed, ())
+
+    def test_optional_acknowledgment_is_recorded_without_being_required(self):
+        client = ReplayModelClient(
+            [
+                json.dumps(
+                    {
+                        "code": "def f():\n    return 1",
+                        "addressed_findings": ["logic-1"],
+                    }
+                )
+            ]
+        )
+        evaluator = FakeEvaluator()
+        router = QueueRouter(["coder", "STOP"])
+        result = WorkflowRunner(
+            v6_config(max_steps=1),
+            evaluator,
+            ExecutorPool(client),
+            SingleAgent(client),
+            router,
+        ).run(self.task)
+        executor_step = next(step for step in result.steps if not step.router_decision)
+        self.assertEqual(executor_step.metadata["addressed_findings"], ["logic-1"])
+        self.assertTrue(result.final_success)
 
     def test_candidate_scoped_artifacts_become_stale(self):
         ledger = ArtifactLedger()
@@ -211,6 +438,24 @@ class ProtocolV6Tests(unittest.TestCase):
         self.assertEqual(len(requests), 1)
         self.assertIn("messages", requests[0])
         self.assertIn("token_count_method", requests[0])
+
+    def test_router_raw_output_is_recorded_for_audit(self):
+        client = ReplayModelClient(["def f():\n    return 1"])
+        evaluator = FakeEvaluator()
+        router = RawQueueRouter(["coder", "STOP"])
+        result = WorkflowRunner(
+            v6_config(max_steps=1),
+            evaluator,
+            ExecutorPool(client),
+            SingleAgent(client),
+            router,
+        ).run(self.task)
+
+        decisions = [step for step in result.steps if step.router_decision]
+        self.assertEqual(
+            json.loads(decisions[0].metadata["router_raw_output"])["action"],
+            "coder",
+        )
 
     def test_v6_logging_is_auditable_and_keeps_plus_private(self):
         client = ReplayModelClient(["def f():\n    return 1"])

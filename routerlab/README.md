@@ -77,7 +77,7 @@ format instructions. See [`docs/SYSTEM_ARCHITECTURE.md`](docs/SYSTEM_ARCHITECTUR
 |---|---:|---:|
 | Canonical task prompt, including one sample assertion, and entry point | Yes | Yes |
 | Current code | Yes | Yes |
-| Sanitized Base status/counts | Yes | Yes |
+| Sanitized Base status/counts; v6 kind/signature/summary | Yes | Yes |
 | Base inputs or expected outputs | No | Yes |
 | Plus inputs/results | No | Yes |
 | Canonical solution | No | Yes |
@@ -161,6 +161,9 @@ original Transformers method is restored immediately afterward.
 
 ## Full v5 protocol and commands
 
+The consolidated Vietnamese results report is available at
+[`docs/MBPP_V5_RESULTS_REPORT_VI.md`](docs/MBPP_V5_RESULTS_REPORT_VI.md).
+
 The locked full manifest contains 378 tasks and dataset hash
 `92743def42b30b354a30898e4fa33fb0`. The three primary router runs use
 `prompt_version: v5-capability-cards-current-code`, the same seven-step executor
@@ -222,7 +225,25 @@ manifest into a 124-task post-hoc JEV/Luna common-failure cohort and its disjoin
 split. Commands, interpretation rules and resume instructions are in
 [`docs/PROTOCOL_V6_RUNS_VI.md`](docs/PROTOCOL_V6_RUNS_VI.md).
 
-Resume an interrupted run with the exact original config, manifest and run id:
+The current v6 harness also preserves optional detailed reviewer/analyst fields,
+bounds the delivered projection without modifying the full artifact ledger, records
+optional `addressed_findings` acknowledgments from code-producing roles, and stores raw
+router outputs for audit. Base feedback remains privacy-preserving: the current
+evaluator exposes aggregate status/counts plus a derived failure kind/signature and
+bounded summary, not failing inputs, expected/actual values, or traceback lines.
+
+Finding prompts are versioned independently: `core_v1` preserves historical v6 runs,
+while `extended_v2` explicitly requests severity, observation, expected/actual
+behavior, trigger condition, repair constraint and input class. Use only the
+`*_v6_extended.yaml` configs for the extended-schema rerun; do not resume an old core
+run with an extended config. Early v6 runs had a prompt/schema mismatch: the parser
+supported these fields but the prompt never requested them. Scope, impact and migration
+rules are recorded in
+[`docs/PROTOCOL_V6_FINDING_SCHEMA_ERRATUM_VI.md`](docs/PROTOCOL_V6_FINDING_SCHEMA_ERRATUM_VI.md).
+
+Resume an interrupted run with the same effective config, manifest and run id. Newly
+added optional fields whose value is `null` are treated as equivalent to absent fields
+so older v6 runs remain resumable:
 
 ```powershell
 python -m routerlab.cli run --config <config> --manifest <manifest> --run-id <run-id> --resume
@@ -231,6 +252,20 @@ python -m routerlab.cli run --config <config> --manifest <manifest> --run-id <ru
 Typed routers now share one `decision_model` interface and registry. Laya, JEV,
 OpenAI Decisions and DREX use the same state and action contract; only their wire
 adapters differ. See [`docs/DECISION_MODELS.md`](docs/DECISION_MODELS.md).
+
+The v6 generative LLM-router baseline uses `openai/gpt-6-sol` through OpenRouter Chat
+Completions with JSON response mode. It receives the same canonical state, capability
+cards, action space and budget as the typed routers. Its reproducible config and cohort
+commands are documented in
+[`docs/PROTOCOL_V6_RUNS_VI.md`](docs/PROTOCOL_V6_RUNS_VI.md).
+
+An additional diagnostic track serves
+`Qwen/Qwen2.5-Coder-7B-Instruct:featherless` through Hugging Face's OpenAI-compatible
+router. It includes E1, fixed two/four-round workflows, JEV, Luna and GPT-6 Sol configs
+with a 32,768-token expert context. These runs are a separate experiment family from
+the Modal Qwen-3B runs and must not be merged into one comparison table. The configs,
+initial-failure cohort construction and current pilot results are documented in the
+same v6 run guide.
 
 For a quick environment check, create a 5-task manifest or override the limit:
 

@@ -11,8 +11,8 @@ import yaml
 class ModelConfig:
     backend: str
     checkpoint: str
-    temperature: float = 0.0
-    top_p: float = 1.0
+    temperature: float | None = 0.0
+    top_p: float | None = 1.0
     max_output_tokens: int = 1024
     context_limit: int = 8192
     device: str = "auto"
@@ -20,6 +20,8 @@ class ModelConfig:
     base_url: str | None = None
     base_url_env: str | None = None
     api_key_env: str | None = None
+    response_format: str | None = None
+    reasoning_effort: str | None = None
 
 
 @dataclass(frozen=True)
@@ -71,9 +73,14 @@ class WorkflowConfig:
 class ProtocolConfig:
     version: str = "v5"
     feedback_policy: str = "counts_only_v1"
+    # None is the legacy/core contract and serializes as a removable optional field,
+    # so configs from completed v6 runs remain resumable after this field was added.
+    finding_schema: str | None = None
     framing_reserve_tokens: int = 256
     router_code_preview_chars: int = 4000
     recent_event_limit: int = 8
+    max_delivered_findings: int = 6
+    max_finding_chars: int = 400
 
 
 @dataclass(frozen=True)
@@ -128,12 +135,20 @@ def load_config(path: str | Path) -> RunConfig:
             "protocol.feedback_policy must be counts_only_v1 or "
             "sanitized_diagnostic_v2"
         )
+    if protocol.finding_schema not in {None, "core_v1", "extended_v2"}:
+        raise ValueError(
+            "protocol.finding_schema must be core_v1, extended_v2 or omitted"
+        )
     if protocol.framing_reserve_tokens < 0:
         raise ValueError("protocol.framing_reserve_tokens must be non-negative")
     if protocol.router_code_preview_chars < 256:
         raise ValueError("protocol.router_code_preview_chars must be at least 256")
     if protocol.recent_event_limit < 1:
         raise ValueError("protocol.recent_event_limit must be positive")
+    if protocol.max_delivered_findings < 1:
+        raise ValueError("protocol.max_delivered_findings must be positive")
+    if protocol.max_finding_chars < 32:
+        raise ValueError("protocol.max_finding_chars must be at least 32")
     return RunConfig(
         run_name=str(data["run_name"]),
         output_dir=str(data.get("output_dir", "runs")),

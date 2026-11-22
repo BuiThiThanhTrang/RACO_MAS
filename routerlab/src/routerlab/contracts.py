@@ -188,6 +188,7 @@ class ExecutorResult:
     no_op: bool = False
     no_op_reason: str = ""
     finding_records: tuple[Mapping[str, Any], ...] = ()
+    addressed_findings: tuple[str, ...] = ()
     metadata: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

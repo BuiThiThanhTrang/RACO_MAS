@@ -57,6 +57,13 @@ class ModelRouter:
             latency_ms=response.latency_ms,
             raw_output=response.text,
             valid=valid,
+            metadata={
+                "router_type": "generative_model",
+                "checkpoint": getattr(
+                    getattr(self.client, "config", None), "checkpoint", None
+                ),
+                "resolved_model": response.model_id,
+            },
         )
 
 

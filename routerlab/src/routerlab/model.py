@@ -10,6 +10,68 @@ from .config import ModelConfig
 from .contracts import ModelResponse, ModelUsage
 
 
+_HF_403_RETRY_DELAYS_SECONDS = (5.0, 15.0, 30.0)
+_HF_MIN_INTERVAL_ENV = "ROUTERLAB_HF_MIN_INTERVAL_SECONDS"
+
+
+class ModelRequestError(RuntimeError):
+    """Provider request failure with safe endpoint and response diagnostics."""
+
+
+def _status_code(exc: Exception) -> int | None:
+    value = getattr(exc, "status_code", None)
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _retry_after_seconds(exc: Exception, fallback: float) -> float:
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is not None:
+        raw = headers.get("retry-after")
+        try:
+            if raw is not None:
+                return max(0.0, min(float(raw), 60.0))
+        except (TypeError, ValueError):
+            pass
+    return fallback
+
+
+def _configured_hf_min_interval() -> float:
+    raw = os.getenv(_HF_MIN_INTERVAL_ENV, "").strip()
+    if not raw:
+        return 0.0
+    try:
+        return max(0.0, float(raw))
+    except ValueError as exc:
+        raise ValueError(
+            f"{_HF_MIN_INTERVAL_ENV} must be a non-negative number"
+        ) from exc
+
+
+def _safe_provider_error(
+    exc: Exception,
+    *,
+    checkpoint: str,
+    base_url: str | None,
+    attempts: int,
+) -> ModelRequestError:
+    response = getattr(exc, "response", None)
+    response_text = getattr(response, "text", None)
+    body = getattr(exc, "body", None)
+    detail = body if body not in (None, "") else response_text
+    detail_text = repr(detail)[:1000] if detail not in (None, "") else "<empty>"
+    request_id = getattr(exc, "request_id", None)
+    return ModelRequestError(
+        "Model request failed: "
+        f"checkpoint={checkpoint!r}, base_url={base_url!r}, "
+        f"status={_status_code(exc)!r}, attempts={attempts}, "
+        f"request_id={request_id!r}, response={detail_text}"
+    )
+
+
 class ModelClient(ABC):
     @abstractmethod
     def generate(self, messages: list[dict[str, str]]) -> ModelResponse:
@@ -55,7 +117,9 @@ class OpenAICompatibleClient(ModelClient):
             source = config.base_url_env or "expert_model.base_url"
             raise ValueError(f"Missing API base URL in {source}")
         self.config = config
+        self.base_url = base_url
         self.client = OpenAI(api_key=api_key, base_url=base_url)
+        self._last_hf_success_at: float | None = None
         self._local_tokenizer = None
         self._tokenizer_checked = False
 
@@ -85,23 +149,86 @@ class OpenAICompatibleClient(ModelClient):
 
     def generate(self, messages: list[dict[str, str]]) -> ModelResponse:
         started = time.perf_counter()
-        response = self.client.chat.completions.create(
-            model=self.config.checkpoint,
-            messages=messages,
-            temperature=self.config.temperature,
-            top_p=self.config.top_p,
-            max_tokens=self.config.max_output_tokens,
-        )
+        request: dict[str, Any] = {
+            "model": self.config.checkpoint,
+            "messages": messages,
+            "max_tokens": self.config.max_output_tokens,
+        }
+        if self.config.temperature is not None:
+            request["temperature"] = self.config.temperature
+        if self.config.top_p is not None:
+            request["top_p"] = self.config.top_p
+        if self.config.response_format:
+            request["response_format"] = {"type": self.config.response_format}
+        if self.config.reasoning_effort is not None:
+            request["reasoning_effort"] = self.config.reasoning_effort
+        base_url = getattr(self, "base_url", self.config.base_url)
+        is_huggingface = bool(base_url and "huggingface.co" in base_url.lower())
+        if is_huggingface:
+            min_interval = _configured_hf_min_interval()
+            last_success = getattr(self, "_last_hf_success_at", None)
+            if min_interval > 0 and last_success is not None:
+                elapsed = time.monotonic() - last_success
+                delay = max(0.0, min_interval - elapsed)
+                if delay > 0:
+                    print(
+                        "Pacing Hugging Face request: "
+                        f"waiting {delay:g}s for {self.config.checkpoint}",
+                        flush=True,
+                    )
+                    time.sleep(delay)
+        attempts = 0
+        while True:
+            attempts += 1
+            try:
+                response = self.client.chat.completions.create(**request)
+                if is_huggingface:
+                    self._last_hf_success_at = time.monotonic()
+                break
+            except Exception as exc:
+                status = _status_code(exc)
+                retry_index = attempts - 1
+                if (
+                    is_huggingface
+                    and status == 403
+                    and retry_index < len(_HF_403_RETRY_DELAYS_SECONDS)
+                ):
+                    delay = _retry_after_seconds(
+                        exc, _HF_403_RETRY_DELAYS_SECONDS[retry_index]
+                    )
+                    print(
+                        "Transient Hugging Face 403: "
+                        f"retry {attempts}/{len(_HF_403_RETRY_DELAYS_SECONDS)} "
+                        f"for {self.config.checkpoint} after {delay:g}s",
+                        flush=True,
+                    )
+                    time.sleep(delay)
+                    continue
+                if status is not None:
+                    raise _safe_provider_error(
+                        exc,
+                        checkpoint=self.config.checkpoint,
+                        base_url=base_url,
+                        attempts=attempts,
+                    ) from exc
+                raise
         latency_ms = (time.perf_counter() - started) * 1000.0
         usage = response.usage
+        usage_payload = (
+            usage.model_dump() if usage and hasattr(usage, "model_dump") else {}
+        )
+        reported_cost = (
+            getattr(usage, "cost", None) if usage is not None else None
+        ) or usage_payload.get("cost", 0.0)
         return ModelResponse(
             text=response.choices[0].message.content or "",
             usage=ModelUsage(
                 input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
                 output_tokens=int(getattr(usage, "completion_tokens", 0) or 0),
+                cost_usd=float(reported_cost or 0.0),
             ),
             latency_ms=latency_ms,
-            model_id=self.config.checkpoint,
+            model_id=str(getattr(response, "model", None) or self.config.checkpoint),
         )
 
 
@@ -158,14 +285,16 @@ class TransformersClient(ModelClient):
             add_generation_prompt=True,
         )
         inputs = self.tokenizer([text], return_tensors="pt").to(self.model.device)
+        temperature = self.config.temperature or 0.0
+        top_p = self.config.top_p if self.config.top_p is not None else 1.0
         started = time.perf_counter()
         with torch.inference_mode():
             output_ids = self.model.generate(
                 **inputs,
                 max_new_tokens=self.config.max_output_tokens,
-                do_sample=self.config.temperature > 0.0,
-                temperature=max(self.config.temperature, 1e-6),
-                top_p=self.config.top_p,
+                do_sample=temperature > 0.0,
+                temperature=max(temperature, 1e-6),
+                top_p=top_p,
             )
         latency_ms = (time.perf_counter() - started) * 1000.0
         generated = output_ids[:, inputs.input_ids.shape[1] :]

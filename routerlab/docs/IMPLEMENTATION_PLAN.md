@@ -32,6 +32,8 @@ and run exactly once on the final submitted artifact.
 
 2. **Expert backbone and executor pool**
    - Use one shared `Qwen/Qwen2.5-Coder-3B-Instruct` checkpoint for every expert.
+   - Keep the Qwen-7B/Hugging Face diagnostic configs as a separate experiment family;
+     never mix their results with the Qwen-3B/Modal family.
    - Implement role prompts for Coder, Logic Reviewer, Edge-case Analyst, and Repair
      Agent.
    - Provide deterministic replay clients for tests and OpenAI-compatible and local
@@ -90,7 +92,22 @@ and run exactly once on the final submitted artifact.
      as explicit outcomes instead of hidden controller behavior.
    - Add per-episode v6 logs, Base recovery/regression, semantic-progress, duplicate
      and action-rejection metrics.
-   - Support safe `--resume` by validating the exact config/manifest and rebuilding
+   - Preserve optional detailed reviewer/analyst fields, bound delivered findings
+     without changing the full ledger, and log optional `addressed_findings` as an
+     unverified utilization signal.
+   - Audit generative routers through raw response, requested/resolved model and
+     provider-reported usage/cost; support JSON response mode and optional reasoning
+     effort without forcing unsupported sampling parameters.
+   - Generate ordered post-hoc initial-Base-failure manifests from completed runs for
+     diagnostic cohorts, while explicitly not treating them as frozen-candidate
+     controlled recovery.
+   - Fix `V6-FINDING-SCHEMA-001` by versioning the historical core prompt separately
+     from the synchronized extended prompt; keep old runs reproducible and use new run
+     IDs/configs for the extended-schema rerun.
+   - Add a versioned capped-3/2048 mitigation for extended findings and make malformed
+     structured-v6 output fail closed instead of line-fallback into bogus findings.
+   - Support safe `--resume` by validating the effective config and exact manifest,
+     treating newly added optional `null` fields as backward-compatible, then rebuilding
      aggregate metrics from completed episodes before appending remaining tasks.
    - Run only end-to-end routing. Do not create or evaluate a controlled-recovery bank
      in this phase.

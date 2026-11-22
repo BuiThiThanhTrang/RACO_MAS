@@ -79,7 +79,7 @@ step vẫn bị tính để không cứu router.
 | Capability card toàn pool | Có | Chỉ role hiện tại | Không | Không |
 | Remaining routing budget | Có | Không mặc định | Không | Không |
 | Fresh Base artifact | Public projection | Automatic handoff | Tạo artifact | Không feed ngược |
-| Review/edge artifacts | Metadata/projection | Latest fresh content | Không | Không |
+| Review/edge artifacts | Bounded latest projection | Bounded latest fresh content | Không | Không |
 | Stale artifact | Metadata/freshness | Không có content mặc định | Không | Không |
 | Recent semantic events | Bounded | Progress liên quan | Không | Không |
 | Router confidence/raw reasoning | Router adapter/log | Không | Không | Không |
@@ -89,6 +89,11 @@ step vẫn bị tính để không cứu router.
 
 Việc artifact đã được giao không chứng minh model đã sử dụng artifact. Request log phải
 ghi messages và delivered-evidence refs thật để audit.
+
+Router raw output được giữ trong router-step metadata và `decisions.jsonl` để audit
+parse/normalization, cùng requested checkpoint và resolved model khi provider trả về.
+Raw output này không được chuyển sang executor và không được xem là ground-truth
+reasoning của router.
 
 ## 5. Automatic artifact handoff
 
@@ -108,6 +113,12 @@ Context packer:
 Không dùng LLM để tóm tắt evidence. Không truyền raw conversation hoặc chain-of-thought
 của executor trước.
 
+Trước token packing, Logic Review và Edge-case Analysis được project theo
+`max_delivered_findings` và `max_finding_chars` (mặc định 6 và 400). Harness
+deduplicate claim khi giao, thêm `delivery_summary`, nhưng không sửa full artifact
+trong ledger. Cùng bounded projection này được dùng cho router và executor để tránh
+router thấy nhiều finding hơn role thực thi.
+
 ## 6. Candidate transition và Base evaluator
 
 Sau code-producing action:
@@ -118,7 +129,8 @@ Sau code-producing action:
 4. nếu exact source không đổi: ghi duplicate/no-progress, không chạy Base;
 5. nếu source đổi: đăng ký candidate version mới;
 6. tự động chạy full Base suite;
-7. lưu raw result private và public Base-execution artifact đã làm sạch;
+7. giữ checker data trong evaluator boundary, tạo public Base-execution artifact đã
+   làm sạch và private aggregate evaluation snapshot;
 8. recompute freshness cho review/analysis artifacts.
 
 Current candidate luôn là output hợp lệ gần nhất đã được nhận, kể cả Base score giảm.
@@ -131,11 +143,23 @@ Nên có hai policy được pin trong config:
 | Policy | Public evidence |
 |---|---|
 | `counts_only_v1` | Status và passed/total như v5 |
-| `sanitized_diagnostic_v2` | Counts + failure kind/signature + exception/location đã làm sạch |
+| `sanitized_diagnostic_v2` | Counts + failure kind/signature + bounded summary; exception/location hiện để `null` |
 
 Mọi router trong cùng experiment phải dùng cùng policy. Richer feedback là một biến
 thực nghiệm độc lập; không được đổi riêng cho một router. Plus evidence không xuất hiện
 ở cả hai policy.
+
+Feedback chi tiết của reviewer/analyst là kênh khác với Base feedback. Reviewer output
+có thể mang thêm severity, observation, expected/actual behavior, trigger condition,
+repair constraint và input class. Các field này optional để tương thích output cũ.
+Code-producing role có thể tự khai báo `addressed_findings`; harness chỉ log tín hiệu
+này, không xác minh và không dùng nó làm reward.
+
+Finding prompt có hai contract. Field bị omit/`null` hoặc `core_v1` dùng schema lõi của
+run lịch sử. `extended_v2` dùng prompt riêng yêu cầu đầy đủ field mở rộng và tối đa 6
+finding. Các run đầu có parser hỗ trợ extended fields nhưng prompt chỉ yêu cầu core;
+đây là lỗi `V6-FINDING-SCHEMA-001`. Không diễn giải việc thiếu extended field trong
+run cũ là agent non-compliance. Xem `PROTOCOL_V6_FINDING_SCHEMA_ERRATUM_VI.md`.
 
 ## 8. Final evaluation
 
@@ -144,7 +168,7 @@ Khi online episode kết thúc:
 - không candidate: no submission, không fabricate evaluation;
 - có candidate: evaluator độc lập chạy Base+Plus đúng một lần trên current source;
 - final result không quay lại state;
-- raw Plus result chỉ vào private log;
+- final Base/Plus aggregate snapshot chỉ vào private log;
 - workflow success và code quality phải báo cáo tách khỏi service reliability.
 
 Final evaluator phải pin EvalPlus version, dataset hash, OS/evaluator backend và
@@ -199,6 +223,9 @@ runs/<run_name>/<run_id>/
 
 Public export loại private tests/results và raw secrets. `requests.jsonl` cần redact API
 credential nhưng giữ exact message payload, token accounting và delivered evidence.
+`public_trace.jsonl`/`decisions.jsonl` có thể chứa `router_raw_output`; vì vậy không đưa
+secret hoặc private checker data vào prompt/router response rồi trông chờ logger tự
+redact nội dung model sinh ra.
 
 ## 11. Hai evaluation track
 

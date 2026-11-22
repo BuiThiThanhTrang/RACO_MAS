@@ -241,6 +241,93 @@ def finding_records(
     ]
 
 
+_DELIVERED_FINDING_FIELDS = (
+    "finding_id",
+    "category",
+    "claim",
+    "code_span",
+    "confidence",
+    "severity",
+    "observation",
+    "expected_behavior",
+    "actual_behavior",
+    "trigger_condition",
+    "repair_constraint",
+    "input_class",
+)
+
+
+def _bounded_findings_for_delivery(
+    content: Any,
+    *,
+    max_findings: int,
+    max_chars: int,
+) -> tuple[Any, dict[str, Any] | None]:
+    """Bound executor-facing findings without modifying the artifact ledger."""
+
+    if not isinstance(content, list):
+        return copy.deepcopy(content), None
+    delivered: list[Any] = []
+    seen_claims: set[str] = set()
+    for item in content:
+        if len(delivered) >= max_findings:
+            break
+        if not isinstance(item, dict):
+            claim = str(item).strip()
+            key = " ".join(claim.lower().split())
+            if not claim or key in seen_claims:
+                continue
+            seen_claims.add(key)
+            delivered.append({"claim": claim[:max_chars]})
+            continue
+        compact: dict[str, Any] = {}
+        for field_name in _DELIVERED_FINDING_FIELDS:
+            value = item.get(field_name)
+            if value in (None, "", [], {}):
+                continue
+            if field_name == "code_span" and isinstance(value, dict):
+                compact[field_name] = {
+                    key: value[key]
+                    for key in ("start_line", "end_line")
+                    if key in value
+                }
+            else:
+                compact[field_name] = str(value)[:max_chars]
+        claim = str(compact.get("claim", "")).strip()
+        key = " ".join(claim.lower().split())
+        if claim and key in seen_claims:
+            continue
+        if claim:
+            seen_claims.add(key)
+        if compact:
+            delivered.append(compact)
+    return delivered, {
+        "total_findings": len(content),
+        "delivered_findings": len(delivered),
+        "truncated": len(delivered) < len(content),
+        "max_findings": max_findings,
+        "max_text_chars": max_chars,
+    }
+
+
+def bound_artifact_for_context(
+    artifact: Mapping[str, Any], config: ProtocolConfig
+) -> dict[str, Any]:
+    """Return the deterministic, bounded artifact view shared by routers/executors."""
+
+    value = copy.deepcopy(dict(artifact))
+    if value.get("kind") not in {"logic_review", "edge_case_analysis"}:
+        return value
+    bounded_content, delivery_summary = _bounded_findings_for_delivery(
+        value.get("content"),
+        max_findings=config.max_delivered_findings,
+        max_chars=config.max_finding_chars,
+    )
+    value["content"] = bounded_content
+    value["delivery_summary"] = delivery_summary
+    return value
+
+
 def _bounded_preview(text: str, limit: int) -> dict[str, Any]:
     return {
         "preview": text[:limit],
@@ -447,7 +534,8 @@ def build_executor_payload(
         record = ledger.fresh(kind, code)
         if record is None:
             continue
-        evidence[kind] = record.public(code)
+        public_record = bound_artifact_for_context(record.public(code), config)
+        evidence[kind] = public_record
         delivered.append(
             {
                 "artifact_id": record.artifact_id,
