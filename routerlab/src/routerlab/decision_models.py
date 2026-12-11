@@ -29,6 +29,25 @@ QUESTION_INSTRUCTIONS = (
 
 
 @dataclass(frozen=True)
+class DecisionContract:
+    """Ordered, domain-specific choice contract; transport stays domain agnostic."""
+
+    name: str
+    instructions: str
+    options: tuple[tuple[str, str], ...]
+
+    def __post_init__(self) -> None:
+        ids = [key for key, _ in self.options]
+        if not self.name or not self.instructions or not ids or len(ids) != len(set(ids)):
+            raise ValueError("Decision contract requires a question and unique options")
+
+
+MBPP_CONTRACT = DecisionContract(
+    QUESTION_NAME, QUESTION_INSTRUCTIONS, tuple(ACTION_DESCRIPTIONS.items())
+)
+
+
+@dataclass(frozen=True)
 class DecisionModelSpec:
     adapter: str
     checkpoint: str
@@ -67,6 +86,12 @@ DECISION_MODEL_REGISTRY: dict[tuple[str, str], DecisionModelSpec] = {
     ("jev", "openrouter"): DecisionModelSpec(
         adapter="systemone_http",
         checkpoint="typesafe/jev-1.13",
+        base_url="https://openrouter.ai/api/alpha/decisions",
+        api_key_env="OPENROUTER_API_KEY",
+    ),
+    ("gemini_decision", "openrouter"): DecisionModelSpec(
+        adapter="systemone_http",
+        checkpoint="google/gemini-decision-1",
         base_url="https://openrouter.ai/api/alpha/decisions",
         api_key_env="OPENROUTER_API_KEY",
     ),
@@ -189,19 +214,21 @@ def _probabilities(value: Any) -> dict[str, float] | None:
     return None
 
 
-def _systemone_question() -> dict[str, Any]:
+def _systemone_question(contract: DecisionContract = MBPP_CONTRACT) -> dict[str, Any]:
     return {
-        QUESTION_NAME: {
+        contract.name: {
             "type": "choice",
-            "instructions": QUESTION_INSTRUCTIONS,
-            "criteria": dict(ACTION_DESCRIPTIONS),
+            "instructions": contract.instructions,
+            "criteria": dict(contract.options),
         }
     }
 
 
-def _answer_from_systemone(result: Mapping[str, Any]) -> AdapterDecision:
+def _answer_from_systemone(
+    result: Mapping[str, Any], contract: DecisionContract = MBPP_CONTRACT
+) -> AdapterDecision:
     answers = result.get("answers", {})
-    answer = answers.get(QUESTION_NAME, {}) if isinstance(answers, Mapping) else {}
+    answer = answers.get(contract.name, {}) if isinstance(answers, Mapping) else {}
     if not isinstance(answer, Mapping):
         answer = {}
     usage_payload = result.get("usage", {})
@@ -228,7 +255,8 @@ def _answer_from_systemone(result: Mapping[str, Any]) -> AdapterDecision:
 
 
 class LayaAdapter:
-    def __init__(self, model: ResolvedDecisionModel, agent=None) -> None:
+    def __init__(self, model: ResolvedDecisionModel, agent=None, *, contract=MBPP_CONTRACT) -> None:
+        self.contract = contract
         self.model = model
         if agent is None:
             device = None if model.device == "auto" else model.device
@@ -242,10 +270,10 @@ class LayaAdapter:
     def decide(self, state: Mapping[str, Any]) -> AdapterDecision:
         result = self.agent.predict(
             dict(state),
-            _systemone_question(),
+            _systemone_question(self.contract),
             max_len=self.model.context_limit,
         )
-        return _answer_from_systemone(result)
+        return _answer_from_systemone(result, self.contract)
 
 
 def _load_laya(
@@ -285,7 +313,8 @@ def _load_laya(
 
 
 class HuggingFaceDecisionAdapter:
-    def __init__(self, model: ResolvedDecisionModel, decision_pipeline=None) -> None:
+    def __init__(self, model: ResolvedDecisionModel, decision_pipeline=None, *, contract=MBPP_CONTRACT) -> None:
+        self.contract = contract
         self.model = model
         if decision_pipeline is None:
             try:
@@ -311,9 +340,9 @@ class HuggingFaceDecisionAdapter:
 
     def decide(self, state: Mapping[str, Any]) -> AdapterDecision:
         result = self.pipeline(
-            {"state": dict(state), "questions": _systemone_question()}
+            {"state": dict(state), "questions": _systemone_question(self.contract)}
         )
-        return _answer_from_systemone(result)
+        return _answer_from_systemone(result, self.contract)
 
 
 class DecisionHTTPError(RuntimeError):
@@ -354,7 +383,10 @@ class SystemOneHTTPAdapter:
         self,
         model: ResolvedDecisionModel,
         transport: Transport = post_json,
+        *,
+        contract: DecisionContract = MBPP_CONTRACT,
     ) -> None:
+        self.contract = contract
         if not model.base_url:
             raise ValueError(
                 f"Missing endpoint URL for {model.name}@{model.provider}"
@@ -376,12 +408,12 @@ class SystemOneHTTPAdapter:
             {
                 "model": self.model.checkpoint,
                 "state": dict(state),
-                "questions": _systemone_question(),
+                "questions": _systemone_question(self.contract),
             },
             headers,
             self.model.timeout_seconds,
         )
-        return _answer_from_systemone(result)
+        return _answer_from_systemone(result, self.contract)
 
 
 class OpenAIDecisionsAdapter:
@@ -389,7 +421,10 @@ class OpenAIDecisionsAdapter:
         self,
         model: ResolvedDecisionModel,
         transport: Transport = post_json,
+        *,
+        contract: DecisionContract = MBPP_CONTRACT,
     ) -> None:
+        self.contract = contract
         if not model.base_url:
             raise ValueError("Missing OpenAI Decisions endpoint URL")
         self.model = model
@@ -408,11 +443,11 @@ class OpenAIDecisionsAdapter:
                 "questions": [
                     {
                         "type": "choice",
-                        "name": QUESTION_NAME,
-                        "instructions": QUESTION_INSTRUCTIONS,
+                        "name": self.contract.name,
+                        "instructions": self.contract.instructions,
                         "choices": [
                             {"value": action, "description": description}
-                            for action, description in ACTION_DESCRIPTIONS.items()
+                            for action, description in self.contract.options
                         ],
                     }
                 ],
@@ -451,18 +486,19 @@ def build_decision_adapter(
     agent=None,
     decision_pipeline=None,
     transport: Transport = post_json,
+    contract: DecisionContract = MBPP_CONTRACT,
 ) -> tuple[ResolvedDecisionModel, DecisionAdapter]:
     model = resolve_decision_model(config)
     if model.adapter == "laya":
-        adapter: DecisionAdapter = LayaAdapter(model, agent=agent)
+        adapter: DecisionAdapter = LayaAdapter(model, agent=agent, contract=contract)
     elif model.adapter == "hf_decision":
         adapter = HuggingFaceDecisionAdapter(
-            model, decision_pipeline=decision_pipeline
+            model, decision_pipeline=decision_pipeline, contract=contract
         )
     elif model.adapter == "systemone_http":
-        adapter = SystemOneHTTPAdapter(model, transport=transport)
+        adapter = SystemOneHTTPAdapter(model, transport=transport, contract=contract)
     elif model.adapter == "openai_decisions":
-        adapter = OpenAIDecisionsAdapter(model, transport=transport)
+        adapter = OpenAIDecisionsAdapter(model, transport=transport, contract=contract)
     else:
         raise ValueError(f"Unsupported decision adapter: {model.adapter}")
     return model, adapter

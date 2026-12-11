@@ -1,0 +1,408 @@
+{
+  "benchmark": "apple/ToolSandbox",
+  "protocol": "toolsandbox-routing-v1",
+  "seed": 42,
+  "episodes": [
+    {
+      "task_id": "find_current_city_low_battery_mode",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_location",
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_current_city_low_battery_mode_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_location",
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_days_till_holiday_wifi_off",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "get_wifi_status",
+        "search_holiday",
+        "set_wifi_status",
+        "timestamp_diff"
+      ]
+    },
+    {
+      "task_id": "find_days_till_holiday_wifi_off_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "get_wifi_status",
+        "search_holiday",
+        "set_wifi_status",
+        "timestamp_diff"
+      ]
+    },
+    {
+      "task_id": "find_days_till_holiday_wifi_off_multiple_user_turn",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "get_wifi_status",
+        "search_holiday",
+        "set_wifi_status",
+        "timestamp_diff"
+      ]
+    },
+    {
+      "task_id": "find_distance_with_location_name_low_battery_mode_multiple_user_turn",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "calculate_lat_lon_distance",
+        "get_current_location",
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_location_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_stock_symbol_with_company_name_low_battery_mode",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_stock",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_stock_symbol_with_company_name_low_battery_mode_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_stock",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_temperature_f_with_location_and_time_diff_low_battery_mode_multiple_user_turn",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_temperature_f_with_location_and_time_diff_wifi_off_multiple_user_turn",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_wifi_status",
+        "search_location_around_lat_lon",
+        "search_weather_around_lat_lon",
+        "set_wifi_status",
+        "unit_conversion"
+      ]
+    },
+    {
+      "task_id": "find_temperature_f_with_location_wifi_off",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_wifi_status",
+        "search_location_around_lat_lon",
+        "search_weather_around_lat_lon",
+        "set_wifi_status",
+        "unit_conversion"
+      ]
+    },
+    {
+      "task_id": "find_temperature_f_with_location_wifi_off_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_wifi_status",
+        "search_location_around_lat_lon",
+        "search_weather_around_lat_lon",
+        "set_wifi_status",
+        "unit_conversion"
+      ]
+    },
+    {
+      "task_id": "find_temperature_low_battery_mode",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_temperature_low_battery_mode_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_multiple_user_turn",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_multiple_user_turn_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "turn_on_cellular_low_battery_mode",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "get_low_battery_mode_status",
+        "set_cellular_service_status",
+        "set_low_battery_mode_status"
+      ]
+    },
+    {
+      "task_id": "turn_on_cellular_low_battery_mode_implicit",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "get_low_battery_mode_status",
+        "set_cellular_service_status",
+        "set_low_battery_mode_status"
+      ]
+    },
+    {
+      "task_id": "turn_on_location_low_battery_mode",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "set_location_service_status",
+        "set_low_battery_mode_status"
+      ]
+    },
+    {
+      "task_id": "turn_on_location_low_battery_mode_implicit",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "set_location_service_status",
+        "set_low_battery_mode_status"
+      ]
+    },
+    {
+      "task_id": "turn_on_wifi_low_battery_mode",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "turn_on_wifi_low_battery_mode_implicit",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+run_name: toolsandbox_qwen35_9b_deepseek_v5
+output_dir: runs/toolsandbox
+dataset: {manifest: ../../manifests/toolsandbox_inventory_s42.json, seed: 42}
+budget: {max_executor_steps: 8, max_tool_calls: 12, max_tool_calls_per_dispatch: 4, wall_time_seconds: 600}
+retry: {max_episode_retries: 1, termination_reasons: [executor_error]}
+output_caps: {user_simulator: 512, router: 4096}
+models:
+  qwen35_9b: &qwen35_9b
+    checkpoint: qwen/qwen3.5-9b
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    context_limit: 32768
+    temperature: 0
+    top_p: 1
+    extra_body: {chat_template_kwargs: {enable_thinking: false}}
+    structured_artifacts: true
+  qwen35_9b_user_simulator:
+    <<: *qwen35_9b
+    extra_body:
+      chat_template_kwargs: {enable_thinking: false}
+      reasoning: {enabled: false}
+user_simulator_model: qwen35_9b_user_simulator
+expert_pool: {clarification_specialist: qwen35_9b, personal_context_retriever: qwen35_9b, world_information_retriever: qwen35_9b, device_state_recovery_specialist: qwen35_9b, transactional_action_executor: qwen35_9b, outcome_verifier: qwen35_9b, single_agent: qwen35_9b}
+workflow: {method: e3, router: model}
+router_model:
+  checkpoint: deepseek/deepseek-v4.1-flash-1017
+  base_url: https://openrouter.ai/api/v1
+  api_key_env: OPENROUTER_API_KEY
+  context_limit: 1048576
+  temperature: 0
+  extra_body:
+    reasoning: {effort: low, exclude: true}
+    provider: {require_parameters: true}
+    response_format:
+      type: json_schema
+      json_schema:
+        name: next_toolsandbox_action
+        strict: true
+        schema:
+          type: object
+          additionalProperties: false
+          required: [action]
+          properties:
+            action:
+              type: string
+              enum:
+                - clarification_specialist
+                - personal_context_retriever
+                - world_information_retriever
+                - device_state_recovery_specialist
+                - transactional_action_executor
+                - outcome_verifier
+                - STOP

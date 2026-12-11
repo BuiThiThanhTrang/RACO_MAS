@@ -1,0 +1,148 @@
+{
+  "benchmark": "apple/ToolSandbox",
+  "protocol": "toolsandbox-routing-v1",
+  "seed": 42,
+  "episodes": [
+    {
+      "task_id": "find_current_city_low_battery_mode",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_location",
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_current_city_low_battery_mode_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_location",
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_temperature_low_battery_mode",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_temperature_low_battery_mode_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_multiple_user_turn",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_multiple_user_turn_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    }
+  ],
+  "selection": {
+    "source_run": "state24-jev-v5-cap7-evidence-only-s42",
+    "termination_reason": "executor_budget"
+  }
+}

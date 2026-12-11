@@ -1,0 +1,18 @@
+{
+  "benchmark": "apple/ToolSandbox",
+  "protocol": "toolsandbox-routing-v1",
+  "seed": 42,
+  "episodes": [
+    {
+      "task_id": "search_sender_phone_number_with_content",
+      "categories": [
+        "SINGLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "search_messages"
+      ]
+    }
+  ]
+}

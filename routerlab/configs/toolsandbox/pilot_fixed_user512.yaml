@@ -1,0 +1,60 @@
+run_name: toolsandbox_qwen35_9b_fixed_v5
+output_dir: runs/toolsandbox
+dataset:
+  manifest: ../../manifests/toolsandbox_pilot30_s42.json
+  seed: 42
+budget:
+  max_executor_steps: 8
+  max_tool_calls: 12
+  max_tool_calls_per_dispatch: 4
+  wall_time_seconds: 600
+retry:
+  max_episode_retries: 1
+  termination_reasons:
+  - executor_error
+models:
+  qwen35_9b:
+    checkpoint: qwen/qwen3.5-9b
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    context_limit: 32768
+    temperature: 0
+    top_p: 1
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: false
+    structured_artifacts: true
+  qwen35_9b_user_simulator:
+    checkpoint: qwen/qwen3.5-9b
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    context_limit: 32768
+    temperature: 0
+    top_p: 1
+    extra_body:
+      chat_template_kwargs:
+        enable_thinking: false
+      reasoning:
+        enabled: false
+    structured_artifacts: true
+user_simulator_model: qwen35_9b_user_simulator
+expert_pool:
+  clarification_specialist: qwen35_9b
+  personal_context_retriever: qwen35_9b
+  world_information_retriever: qwen35_9b
+  device_state_recovery_specialist: qwen35_9b
+  transactional_action_executor: qwen35_9b
+  outcome_verifier: qwen35_9b
+  single_agent: qwen35_9b
+workflow:
+  method: e2
+  fixed_sequence:
+  - clarification_specialist
+  - personal_context_retriever
+  - world_information_retriever
+  - device_state_recovery_specialist
+  - transactional_action_executor
+  - outcome_verifier
+  - STOP
+output_caps:
+  user_simulator: 512

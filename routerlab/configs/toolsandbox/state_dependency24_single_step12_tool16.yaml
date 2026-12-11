@@ -1,0 +1,24 @@
+run_name: toolsandbox_qwen35_9b_single_v5
+output_dir: runs/toolsandbox
+dataset: {manifest: ../../manifests/toolsandbox_state_dependency24_s42.json, seed: 42}
+budget: {max_executor_steps: 12, max_tool_calls: 16, max_tool_calls_per_dispatch: 7, wall_time_seconds: 600}
+retry: {max_episode_retries: 1, termination_reasons: [executor_error]}
+output_caps: {user_simulator: 512}
+models:
+  qwen35_9b: &qwen35_9b
+    checkpoint: qwen/qwen3.5-9b
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    context_limit: 32768
+    temperature: 0
+    top_p: 1
+    extra_body: {chat_template_kwargs: {enable_thinking: false}}
+    structured_artifacts: true
+  qwen35_9b_user_simulator:
+    <<: *qwen35_9b
+    extra_body:
+      chat_template_kwargs: {enable_thinking: false}
+      reasoning: {enabled: false}
+user_simulator_model: qwen35_9b_user_simulator
+expert_pool: {clarification_specialist: qwen35_9b, personal_context_retriever: qwen35_9b, world_information_retriever: qwen35_9b, device_state_recovery_specialist: qwen35_9b, transactional_action_executor: qwen35_9b, outcome_verifier: qwen35_9b, single_agent: qwen35_9b}
+workflow: {method: e1}

@@ -13,6 +13,7 @@ dependencies = [
   "laya==0.4.31",
   "openai>=1.50.0",
   "psutil>=5.9.0",
+  "python-dotenv>=1.0.0",
   "PyYAML>=6.0.1",
   "torch>=2.1.0",
   "transformers>=4.47.0",
@@ -22,6 +23,28 @@ dependencies = [
 dev = ["pytest>=8.0.0"]
 modal = ["modal>=1.0.0,<2.0.0"]
 decision-local = ["transformers>=5.22.2"]
+toolsandbox = [
+  "attrs>=23.2.0",
+  "ccy==1.3.1",
+  "decorator==5.1.1",
+  "dill==0.3.8",
+  "geopy==2.4.1",
+  "holidays==0.51",
+  "jsonschema>=4.19.2",
+  "langchain-core>=0.1.53",
+  "packaging>=24",
+  "networkx==3.2.1",
+  "numpy>=2.0",
+  "phonenumbers==8.13.39",
+  "pint>=0.25.3",
+  "polars==0.20.31",
+  "rapidfuzz==3.9.3",
+  "requests>=2.32.3",
+  "rouge-score>=0.1.2",
+  "scipy>=1.17.1",
+  "StrEnum==0.4.15",
+  "tenacity==8.4.1",
+]
 
 [project.scripts]
 routerlab = "routerlab.cli:main"

@@ -1,5 +1,9 @@
 # Dynamic Router Lab
 
+ToolSandbox sequential routing uses the official stateful tools and Milestone/Minefield
+evaluator at pinned upstream revision `c8571d7`. Setup and commands are in
+[`docs/TOOL_SANDBOX_RUN_GUIDE_VI.md`](docs/TOOL_SANDBOX_RUN_GUIDE_VI.md).
+
 `routerlab` is a standalone research codebase for measuring dynamic executor routing
 in a multi-agent code-generation system.
 

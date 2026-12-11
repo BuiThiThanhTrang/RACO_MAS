@@ -7,6 +7,8 @@ from dataclasses import asdict, replace
 from datetime import datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from .config import load_config
 from .contracts import (
     CodeArtifact,
@@ -354,10 +356,29 @@ def build_parser() -> argparse.ArgumentParser:
         "decision-models", help="list registered decision model/provider pairs"
     )
     decision_models.set_defaults(handler=decision_models_command)
+    from .toolsandbox.cli import add_parser as add_toolsandbox_parser
+    add_toolsandbox_parser(subparsers)
     return parser
 
 
+def _load_environment() -> None:
+    """Load nested project env files up to the Git workspace root.
+
+    Explicitly exported variables and values from the nearest ``.env`` keep
+    precedence; parent files only fill variables that are still missing.
+    """
+
+    current = Path.cwd().resolve()
+    for directory in (current, *current.parents):
+        dotenv_path = directory / ".env"
+        if dotenv_path.is_file():
+            load_dotenv(dotenv_path, override=False)
+        if (directory / ".git").exists():
+            break
+
+
 def main(argv: list[str] | None = None) -> int:
+    _load_environment()
     args = build_parser().parse_args(argv)
     return int(args.handler(args))
 

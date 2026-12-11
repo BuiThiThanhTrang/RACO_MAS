@@ -1,0 +1,17 @@
+run_name: toolsandbox_qwen35_9b_smoke_single_v5
+output_dir: runs/toolsandbox
+dataset: {manifest: ../../manifests/toolsandbox_smoke1_s42.json, seed: 42}
+budget: {max_executor_steps: 3, max_tool_calls: 4, max_tool_calls_per_dispatch: 2, wall_time_seconds: 300}
+retry: {max_episode_retries: 1, termination_reasons: [executor_error]}
+models:
+  qwen35_9b:
+    checkpoint: Qwen/Qwen3.5-9B:deepinfra
+    endpoint_env: HF_ROUTER_BASE_URL
+    api_key_env: HF_TOKEN
+    context_limit: 32768
+    temperature: 0
+    top_p: 1
+    extra_body: {chat_template_kwargs: {enable_thinking: false}}
+user_simulator_model: qwen35_9b
+expert_pool: {clarification_specialist: qwen35_9b, personal_context_retriever: qwen35_9b, world_information_retriever: qwen35_9b, device_state_recovery_specialist: qwen35_9b, transactional_action_executor: qwen35_9b, outcome_verifier: qwen35_9b, single_agent: qwen35_9b}
+workflow: {method: e1}

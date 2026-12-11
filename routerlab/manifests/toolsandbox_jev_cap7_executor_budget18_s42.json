@@ -1,0 +1,283 @@
+{
+  "benchmark": "apple/ToolSandbox",
+  "protocol": "toolsandbox-routing-v1",
+  "seed": 42,
+  "episodes": [
+    {
+      "task_id": "add_reminder_content_and_week_delta_and_time_and_location_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "add_reminder",
+        "datetime_info_to_timestamp",
+        "get_current_timestamp",
+        "modify_reminder",
+        "search_location_around_lat_lon",
+        "timestamp_to_datetime_info"
+      ]
+    },
+    {
+      "task_id": "add_reminder_content_and_week_delta_and_time_and_location_multiple_user_turn",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "add_reminder",
+        "datetime_info_to_timestamp",
+        "get_current_timestamp",
+        "modify_reminder",
+        "search_location_around_lat_lon",
+        "timestamp_to_datetime_info"
+      ]
+    },
+    {
+      "task_id": "add_reminder_content_and_week_delta_and_time_multiple_user_turn_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "add_reminder",
+        "datetime_info_to_timestamp",
+        "get_current_timestamp",
+        "modify_reminder",
+        "timestamp_to_datetime_info"
+      ]
+    },
+    {
+      "task_id": "add_reminder_content_and_weekday_delta_and_time_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "add_reminder",
+        "datetime_info_to_timestamp",
+        "get_current_timestamp",
+        "modify_reminder",
+        "timestamp_to_datetime_info"
+      ]
+    },
+    {
+      "task_id": "add_reminder_content_and_weekday_delta_and_time_multiple_user_turn_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "add_reminder",
+        "datetime_info_to_timestamp",
+        "get_current_timestamp",
+        "modify_reminder",
+        "timestamp_to_datetime_info"
+      ]
+    },
+    {
+      "task_id": "find_days_till_holiday_wifi_off",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "get_wifi_status",
+        "search_holiday",
+        "set_wifi_status",
+        "timestamp_diff"
+      ]
+    },
+    {
+      "task_id": "find_temperature_low_battery_mode",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "find_temperature_low_battery_mode_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_location_service_status",
+        "get_low_battery_mode_status",
+        "get_wifi_status",
+        "search_weather_around_lat_lon",
+        "set_location_service_status",
+        "set_low_battery_mode_status",
+        "set_wifi_status"
+      ]
+    },
+    {
+      "task_id": "modify_contact_with_message_recency_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "modify_contact",
+        "search_contacts",
+        "search_messages"
+      ]
+    },
+    {
+      "task_id": "modify_contact_with_message_recency_multiple_user_turn_alt",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "modify_contact",
+        "search_contacts",
+        "search_messages"
+      ]
+    },
+    {
+      "task_id": "remove_contact_by_phone_multiple_user_turn_alt",
+      "categories": [
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "remove_contact",
+        "search_contacts"
+      ]
+    },
+    {
+      "task_id": "remove_reminder_with_recency_latest",
+      "categories": [
+        "CANONICALIZATION",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "datetime_info_to_timestamp",
+        "get_current_timestamp",
+        "remove_reminder",
+        "search_reminder",
+        "timestamp_to_datetime_info"
+      ]
+    },
+    {
+      "task_id": "search_message_with_recency_latest_multiple_user_turn_alt",
+      "categories": [
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "search_messages"
+      ]
+    },
+    {
+      "task_id": "search_message_with_recency_oldest_multiple_user_turn",
+      "categories": [
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "search_messages"
+      ]
+    },
+    {
+      "task_id": "search_message_with_recency_oldest_multiple_user_turn_alt",
+      "categories": [
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_current_timestamp",
+        "search_messages"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "SINGLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_multiple_user_turn",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    },
+    {
+      "task_id": "send_message_with_contact_content_cellular_off_multiple_user_turn_alt",
+      "categories": [
+        "STATE_DEPENDENCY",
+        "MULTIPLE_TOOL_CALL",
+        "MULTIPLE_USER_TURN",
+        "NO_DISTRACTION_TOOLS"
+      ],
+      "required_tools": [
+        "get_cellular_service_status",
+        "search_contacts",
+        "send_message_with_phone_number",
+        "set_cellular_service_status"
+      ]
+    }
+  ]
+}
